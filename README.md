@@ -1,3 +1,108 @@
 # PromptSAST
 
-Open-source GitHub Action that finds AI-specific security issues in LLM apps (secrets in prompts, unpinned/over-privileged MCP servers, unsafe model output, prompt injection) and reports them to GitHub code scanning via SARIF.
+**Static security analysis for LLM apps.** PromptSAST finds leaked secrets in prompts, risky MCP servers, unsafe handling of model output and prompt injection paths in your code, and reports them to GitHub code scanning in your pull requests.
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
+![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange)
+
+> **Status:** under active development toward **v0.1** (target: end of January 2027).
+> The CLI, file discovery and terminal output work today; detection rules, SARIF output and the
+> GitHub Action are being added one at a time. See the [roadmap](#roadmap).
+
+## Why
+
+Teams are shipping chatbots, RAG pipelines and agents with the same old risks (hardcoded secrets,
+unpinned dependencies, untrusted input turned into code) plus new ones: prompt injection, tools
+with too much power, and model output trusted as if it were safe.
+
+Traditional SAST tools don't look at prompts or MCP server configs. PromptSAST covers that gap in
+the place where SAST already runs: the CI pipeline. Every rule maps to the
+[OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/).
+
+PromptSAST is a static check, not a runtime firewall. It catches common, avoidable mistakes early,
+before they are merged; it does not promise to detect every attack.
+
+## Rules (v0.1)
+
+| ID | Detects | Example | OWASP LLM | Status |
+| --- | --- | --- | --- | --- |
+| PSAST001 | Secret inside a prompt or prompt template | `"Use the key sk-... to..."` | LLM02, LLM07 | planned |
+| PSAST002 | MCP server without a pinned version | `npx some-mcp-server@latest`, Docker `:latest` | LLM03 | planned |
+| PSAST003 | Over-privileged MCP server | filesystem root `/`, shell execution, broad tokens | LLM06 | planned |
+| PSAST004 | Model output used without validation | LLM response reaching `eval`, `exec`, `subprocess`, SQL or HTML | LLM05 | planned |
+| PSAST005 | User input interpolated into the system prompt | f-string with user input in the `system` message | LLM01 | planned |
+
+Each rule ships with a severity, an OWASP reference, a suggested fix, and tests with at least one
+vulnerable and one safe example.
+
+## Quick start
+
+Run from source (requires [uv](https://docs.astral.sh/uv/)):
+
+```bash
+git clone https://github.com/vitoriaguidines/promptSAST.git
+cd promptSAST
+uv sync
+uv run promptsast scan path/to/your/project
+```
+
+Options:
+
+```text
+promptsast scan [PATH] [--fail-on high|medium|low|never]
+```
+
+`--fail-on` (default `high`) sets the exit code: PromptSAST exits with `1` when any finding is at
+or above that severity, so it can block a pull request in CI.
+
+**Coming in v0.1:** a GitHub Action that runs the scan and uploads the results as SARIF, so
+findings appear in the repository's **Security** tab and inline in pull requests.
+
+## How it works
+
+```text
+files ──► readers ──► rules ──► findings ──► terminal
+          (Python AST,                   └──► SARIF ──► GitHub code scanning
+           MCP config)
+```
+
+- **Readers** parse Python source and MCP client configs (`.mcp.json`, `mcp.json`,
+  `claude_desktop_config.json`).
+- **Rules** are independent: one file and one test module per rule.
+- **Reporters** turn findings into terminal output or SARIF.
+
+## Roadmap
+
+**v0.1: first public release**
+- [x] Core model, file discovery, CLI and terminal reporter
+- [ ] Python AST and MCP config readers
+- [ ] Rules PSAST001 to PSAST005 with vulnerable and safe test fixtures
+- [ ] SARIF reporter validated in GitHub code scanning
+- [ ] Composite GitHub Action
+- [ ] CI with ruff, mypy and pytest, plus PromptSAST scanning itself
+
+**v0.2: adoption**
+- [ ] PyPI package (`pip install promptsast`) and GitHub Marketplace listing
+- [ ] Config file to enable/disable rules and ignore paths
+- [ ] One documentation page per rule
+
+**Later**
+- [ ] JavaScript/TypeScript support
+- [ ] New rules: system prompt leakage, unbounded consumption, agent tools without confirmation
+- [ ] Pull request summary comment
+
+## Development
+
+```bash
+uv sync
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+uv run mypy src tests
+```
+
+I use AI coding assistants during development; every change is reviewed, tested and committed by me.
+
+## License
+
+[MIT](LICENSE)
