@@ -76,7 +76,7 @@ files ──► readers ──► rules ──► findings ──► terminal
 
 **v0.1: first public release**
 - [x] Core model, file discovery, CLI and terminal reporter
-- [ ] Python AST and MCP config readers
+- [x] Python AST and MCP config readers
 - [ ] Rules PSAST001 to PSAST005 with vulnerable and safe test fixtures
 - [ ] SARIF reporter validated in GitHub code scanning
 - [ ] Composite GitHub Action
