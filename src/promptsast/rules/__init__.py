@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from promptsast.rules.base import Rule
+from promptsast.rules.psast001_secrets import SecretInPrompt
 
-# Each new rule is added here, e.g. `from promptsast.rules.psast001_secrets import ...`.
-ALL_RULES: tuple[type[Rule], ...] = ()
+# Each new rule is imported above and added here.
+ALL_RULES: tuple[type[Rule], ...] = (SecretInPrompt,)
 
 
 def default_rules() -> list[Rule]:
