@@ -29,7 +29,7 @@ before they are merged; it does not promise to detect every attack.
 | --- | --- | --- | --- | --- |
 | PSAST001 | Secret inside a prompt or prompt template | `"Use the key sk-... to..."` | LLM02, LLM07 | implemented |
 | PSAST002 | MCP server without a pinned version | `npx some-mcp-server@latest`, Docker `:latest` | LLM03 | implemented |
-| PSAST003 | Over-privileged MCP server | filesystem root `/`, shell execution, broad tokens | LLM06 | planned |
+| PSAST003 | Over-privileged MCP server | filesystem root `/`, shell execution, broad tokens | LLM06 | implemented |
 | PSAST004 | Model output used without validation | LLM response reaching `eval`, `exec`, `subprocess`, SQL or HTML | LLM05 | planned |
 | PSAST005 | User input interpolated into the system prompt | f-string with user input in the `system` message | LLM01 | planned |
 
