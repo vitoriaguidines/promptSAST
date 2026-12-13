@@ -31,7 +31,7 @@ before they are merged; it does not promise to detect every attack.
 | PSAST002 | MCP server without a pinned version | `npx some-mcp-server@latest`, Docker `:latest` | LLM03 | implemented |
 | PSAST003 | Over-privileged MCP server | filesystem root `/`, shell execution, broad tokens | LLM06 | implemented |
 | PSAST004 | Model output used without validation | LLM response reaching `eval`, `exec`, `subprocess`, SQL or HTML | LLM05 | implemented |
-| PSAST005 | User input interpolated into the system prompt | f-string with user input in the `system` message | LLM01 | planned |
+| PSAST005 | User input interpolated into the system prompt | f-string with user input in the `system` message | LLM01 | implemented |
 
 Each rule ships with a severity, an OWASP reference, a suggested fix, and tests with at least one
 vulnerable and one safe example.
@@ -77,7 +77,7 @@ files ──► readers ──► rules ──► findings ──► terminal
 **v0.1: first public release**
 - [x] Core model, file discovery, CLI and terminal reporter
 - [x] Python AST and MCP config readers
-- [ ] Rules PSAST001 to PSAST005 with vulnerable and safe test fixtures
+- [x] Rules PSAST001 to PSAST005 with vulnerable and safe test fixtures
 - [ ] SARIF reporter validated in GitHub code scanning
 - [ ] Composite GitHub Action
 - [ ] CI with ruff, mypy and pytest, plus PromptSAST scanning itself
