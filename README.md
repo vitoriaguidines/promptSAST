@@ -7,8 +7,8 @@
 ![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange)
 
 > **Status:** under active development toward **v0.1** (target: end of January 2027).
-> The CLI, file discovery and terminal output work today; detection rules, SARIF output and the
-> GitHub Action are being added one at a time. See the [roadmap](#roadmap).
+> The CLI, the five v0.1 rules, terminal output and SARIF output work today; the GitHub Action
+> and CI are next. See the [roadmap](#roadmap).
 
 ## Why
 
@@ -50,14 +50,32 @@ uv run promptsast scan path/to/your/project
 Options:
 
 ```text
-promptsast scan [PATH] [--fail-on high|medium|low|never]
+promptsast scan [PATH] [--fail-on high|medium|low|never] [--sarif FILE]
 ```
 
 `--fail-on` (default `high`) sets the exit code: PromptSAST exits with `1` when any finding is at
 or above that severity, so it can block a pull request in CI.
 
-**Coming in v0.1:** a GitHub Action that runs the scan and uploads the results as SARIF, so
-findings appear in the repository's **Security** tab and inline in pull requests.
+`--sarif FILE` also writes the findings as [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html),
+the format GitHub code scanning reads. Run it from the repository root so file paths match. Until
+the Action is ready, you can upload the file yourself:
+
+```yaml
+permissions:
+  contents: read
+  security-events: write  # needed to upload SARIF
+steps:
+  - uses: actions/checkout@v4
+  - uses: astral-sh/setup-uv@v6
+  - run: uvx --from git+https://github.com/vitoriaguidines/promptSAST promptsast scan . --sarif promptsast.sarif
+  - uses: github/codeql-action/upload-sarif@v3
+    if: always()  # upload even when the scan fails the job
+    with:
+      sarif_file: promptsast.sarif
+```
+
+**Coming in v0.1:** a GitHub Action that runs the scan and uploads the SARIF for you, so findings
+appear in the repository's **Security** tab and inline in pull requests.
 
 ## How it works
 
@@ -78,7 +96,8 @@ files ──► readers ──► rules ──► findings ──► terminal
 - [x] Core model, file discovery, CLI and terminal reporter
 - [x] Python AST and MCP config readers
 - [x] Rules PSAST001 to PSAST005 with vulnerable and safe test fixtures
-- [ ] SARIF reporter validated in GitHub code scanning
+- [x] SARIF reporter (`--sarif`), checked against the official SARIF 2.1.0 schema
+- [ ] SARIF upload validated in GitHub code scanning
 - [ ] Composite GitHub Action
 - [ ] CI with ruff, mypy and pytest, plus PromptSAST scanning itself
 
