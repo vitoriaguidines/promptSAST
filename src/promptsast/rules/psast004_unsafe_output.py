@@ -117,16 +117,23 @@ class UnsafeModelOutput(Rule):
         tree = python.parse(target)
         if tree is None:
             return
-        for scope in _scopes(tree):
-            nodes = list(_scope_nodes(scope))
-            tainted = _taint(nodes)
+        for scope in python.iter_scopes(tree):
+            nodes = python.scope_nodes(scope)
+            tainted = python.propagate(nodes, _llm_output, _is_sanitizer)
             for node in nodes:
                 if not isinstance(node, ast.Call):
                     continue
                 sink = _sink(node)
                 if sink is None:
                     continue
-                source = next((s for a in sink.args if (s := _source_of(a, tainted))), None)
+                source = next(
+                    (
+                        s
+                        for a in sink.args
+                        if (s := python.trace(a, tainted, _llm_output, _is_sanitizer))
+                    ),
+                    None,
+                )
                 if source is None:
                     continue
                 yield self.finding(
@@ -139,38 +146,11 @@ class UnsafeModelOutput(Rule):
                 )
 
 
-def _scopes(tree: ast.Module) -> Iterator[ast.AST]:
-    yield tree
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-            yield node
-
-
-def _scope_nodes(scope: ast.AST) -> Iterator[ast.AST]:
-    """Every node in `scope`, without entering nested functions (they are their own scope)."""
-    stack = list(ast.iter_child_nodes(scope))
-    while stack:
-        node = stack.pop()
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
-            continue
-        yield node
-        stack.extend(ast.iter_child_nodes(node))
-
-
-def _attr_chain(node: ast.expr) -> list[str]:
-    """Attribute names at the end of a chain: `OpenAI().chat.completions.create` -> 4 parts."""
-    parts: list[str] = []
-    while isinstance(node, ast.Attribute):
-        parts.append(node.attr)
-        node = node.value
-    if isinstance(node, ast.Name):
-        parts.append(node.id)
-    return list(reversed(parts))
-
-
-def _llm_call_name(call: ast.Call) -> str | None:
-    """A display name for `call` if it is a known LLM call, else None."""
-    chain = _attr_chain(call.func)
+def _llm_output(node: ast.AST) -> str | None:
+    """A display name for `node` if it is a call to a known LLM API, else None."""
+    if not isinstance(node, ast.Call):
+        return None
+    chain = python.attr_chain(node.func)
     if not chain:
         return None
     for suffix in _SOURCE_SUFFIXES:
@@ -185,71 +165,8 @@ def _llm_call_name(call: ast.Call) -> str | None:
     return None
 
 
-def _source_of(expr: ast.AST, tainted: dict[str, str]) -> str | None:
-    """Name of the LLM call whose output flows into `expr`, or None."""
-    stack: list[ast.AST] = [expr]
-    while stack:
-        node = stack.pop()
-        if isinstance(node, ast.Call):
-            if python.call_name(node) in _SANITIZERS:
-                continue
-            llm = _llm_call_name(node)
-            if llm is not None:
-                return llm
-        if isinstance(node, ast.Name | ast.Attribute):
-            name = python.dotted_name(node)
-            if name is not None and name in tainted:
-                return tainted[name]
-        stack.extend(ast.iter_child_nodes(node))
-    return None
-
-
-def _target_names(target: ast.AST) -> Iterator[str]:
-    if isinstance(target, ast.Tuple | ast.List):
-        for elt in target.elts:
-            yield from _target_names(elt)
-    elif isinstance(target, ast.Starred):
-        yield from _target_names(target.value)
-    elif isinstance(target, ast.Name | ast.Attribute):
-        name = python.dotted_name(target)
-        if name is not None:
-            yield name
-
-
-def _assignments(nodes: list[ast.AST]) -> Iterator[tuple[list[ast.AST], ast.AST]]:
-    """(targets, value) pairs for every way a name can receive a value in the scope."""
-    for node in nodes:
-        if isinstance(node, ast.Assign):
-            yield list(node.targets), node.value
-        elif isinstance(node, ast.AnnAssign | ast.AugAssign) and node.value is not None:
-            yield [node.target], node.value
-        elif isinstance(node, ast.NamedExpr):
-            yield [node.target], node.value
-        elif isinstance(node, ast.For | ast.AsyncFor | ast.comprehension):
-            yield [node.target], node.iter
-        elif isinstance(node, ast.With | ast.AsyncWith):
-            for item in node.items:
-                if item.optional_vars is not None:
-                    yield [item.optional_vars], item.context_expr
-
-
-def _taint(nodes: list[ast.AST]) -> dict[str, str]:
-    """Map each name that carries model output to the LLM call it came from."""
-    tainted: dict[str, str] = {}
-    pairs = list(_assignments(nodes))
-    changed = True
-    while changed:  # fixpoint: order of statements does not matter
-        changed = False
-        for targets, value in pairs:
-            source = _source_of(value, tainted)
-            if source is None:
-                continue
-            for target in targets:
-                for name in _target_names(target):
-                    if name not in tainted:
-                        tainted[name] = source
-                        changed = True
-    return tainted
+def _is_sanitizer(call: ast.Call) -> bool:
+    return python.call_name(call) in _SANITIZERS
 
 
 def _sink(call: ast.Call) -> _Sink | None:
@@ -261,7 +178,7 @@ def _sink(call: ast.Call) -> _Sink | None:
         return _Sink(name, "a shell command", (*call.args, *(k.value for k in call.keywords)))
     if name is not None and name.rsplit(".", 1)[-1] in _HTML_SINKS:
         return _Sink(name, "raw HTML", first)
-    chain = _attr_chain(call.func)
+    chain = python.attr_chain(call.func)
     if isinstance(call.func, ast.Attribute) and chain and chain[-1] in _SQL_METHODS:
         query = first or tuple(k.value for k in call.keywords if k.arg in {"sql", "query"})
         return _Sink(".".join(chain[-2:]), "a SQL query", query)

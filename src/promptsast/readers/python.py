@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -85,3 +85,121 @@ def source_line(target: ScanTarget, line: int) -> str | None:
     if 1 <= line <= len(lines):
         return lines[line - 1]
     return None
+
+
+# --- Intra-function data flow ------------------------------------------------
+#
+# Small, flow-insensitive taint tracking shared by rules that follow a value from where it comes
+# from (an LLM response, user input) to where it is used. A "label" names the origin and ends up
+# in the finding message.
+
+Origin = Callable[[ast.AST], str | None]  # label if this node is itself an origin, else None
+Stop = Callable[[ast.Call], bool]  # True for calls that clean the value (int(), shlex.quote()...)
+
+
+def iter_scopes(tree: ast.Module) -> Iterator[ast.Module | ast.FunctionDef | ast.AsyncFunctionDef]:
+    """The module body and every function, each analysed as its own scope."""
+    yield tree
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            yield node
+
+
+def scope_nodes(scope: ast.AST) -> list[ast.AST]:
+    """Every node in `scope`, without entering nested functions (they are their own scope)."""
+    found: list[ast.AST] = []
+    stack = list(ast.iter_child_nodes(scope))
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        found.append(node)
+        stack.extend(ast.iter_child_nodes(node))
+    found.sort(key=lambda n: (getattr(n, "lineno", 0), getattr(n, "col_offset", 0)))
+    return found
+
+
+def attr_chain(node: ast.expr) -> list[str]:
+    """Names at the end of an attribute chain, even when its base is a call.
+
+    `OpenAI().chat.completions.create` -> ["chat", "completions", "create"];
+    `client.messages.create` -> ["client", "messages", "create"].
+    """
+    parts: list[str] = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id)
+    return list(reversed(parts))
+
+
+def target_names(target: ast.AST) -> Iterator[str]:
+    """Dotted names bound by an assignment target, unpacking tuples and lists."""
+    if isinstance(target, ast.Tuple | ast.List):
+        for elt in target.elts:
+            yield from target_names(elt)
+    elif isinstance(target, ast.Starred):
+        yield from target_names(target.value)
+    elif isinstance(target, ast.Name | ast.Attribute):
+        name = dotted_name(target)
+        if name is not None:
+            yield name
+
+
+def assignments(nodes: list[ast.AST]) -> Iterator[tuple[list[ast.expr], ast.expr]]:
+    """(targets, value) pairs for every way a name can receive a value in the scope."""
+    for node in nodes:
+        if isinstance(node, ast.Assign):
+            yield list(node.targets), node.value
+        elif isinstance(node, ast.AnnAssign | ast.AugAssign):
+            if node.value is not None:
+                yield [node.target], node.value
+        elif isinstance(node, ast.NamedExpr):
+            yield [node.target], node.value
+        elif isinstance(node, ast.For | ast.AsyncFor | ast.comprehension):
+            yield [node.target], node.iter
+        elif isinstance(node, ast.With | ast.AsyncWith):
+            for item in node.items:
+                if item.optional_vars is not None:
+                    yield [item.optional_vars], item.context_expr
+
+
+def trace(expr: ast.AST, tainted: dict[str, str], origin: Origin, stop: Stop) -> str | None:
+    """Label of the first origin whose value flows into `expr`, or None."""
+    stack: list[ast.AST] = [expr]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.Call) and stop(node):
+            continue
+        label = origin(node)
+        if label is not None:
+            return label
+        if isinstance(node, ast.Name | ast.Attribute):
+            name = dotted_name(node)
+            if name is not None and name in tainted:
+                return tainted[name]
+        stack.extend(ast.iter_child_nodes(node))
+    return None
+
+
+def propagate(nodes: list[ast.AST], origin: Origin, stop: Stop) -> dict[str, str]:
+    """Map each name in the scope that carries an origin's value to that origin's label.
+
+    Flow-insensitive: a fixpoint over all assignments, so statement order does not matter.
+    """
+    tainted: dict[str, str] = {}
+    pairs = list(assignments(nodes))
+    changed = True
+    while changed:
+        changed = False
+        for targets, value in pairs:
+            label = trace(value, tainted, origin, stop)
+            if label is None:
+                continue
+            for target in targets:
+                for name in target_names(target):
+                    if name not in tainted:
+                        tainted[name] = label
+                        changed = True
+    return tainted
