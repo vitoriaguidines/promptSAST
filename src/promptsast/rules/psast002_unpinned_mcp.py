@@ -51,7 +51,7 @@ class UnpinnedMcpServer(Rule):
             "container image by digest (`image@sha256:...`). Upgrade on purpose, after reviewing "
             "the release, instead of picking up whatever the registry serves at start-up."
         ),
-        help_uri="https://genai.owasp.org/llmrisk/llm032025-supply-chain/",
+        owasp_uri="https://genai.owasp.org/llmrisk/llm032025-supply-chain/",
     )
     targets: ClassVar[frozenset[FileKind]] = frozenset({FileKind.MCP_CONFIG})
 

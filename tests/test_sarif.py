@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -70,8 +71,24 @@ def test_rule_metadata_for_github(tmp_path: Path) -> None:
     assert medium["defaultConfiguration"]["level"] == "warning"
     assert medium["properties"]["security-severity"] == "5.5"
     assert "owasp-llm05" in high["properties"]["tags"]
-    assert high["helpUri"].startswith("https://genai.owasp.org/")
+    assert high["helpUri"].endswith("/docs/rules.md#psast004-unsafe-model-output")
     assert "Treat model output as untrusted input" in high["help"]["markdown"]
+    assert (
+        "(https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/)"
+        in (high["help"]["markdown"])
+    )
+
+
+def _github_anchor(heading: str) -> str:
+    """How GitHub turns a Markdown heading into a link anchor."""
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+
+
+def test_every_rule_has_a_docs_section() -> None:
+    docs = (Path(__file__).parents[1] / "docs" / "rules.md").read_text(encoding="utf-8")
+    anchors = {_github_anchor(h) for h in re.findall(r"^## (.+)$", docs, re.MULTILINE)}
+    for meta in RULES:
+        assert meta.docs_uri.rsplit("#", 1)[1] in anchors, meta.id
 
 
 def test_result_fields(tmp_path: Path) -> None:

@@ -116,7 +116,7 @@ class UserInputInSystemPrompt(Rule):
             "If the system prompt must vary, choose it from an allowlist of values you control "
             "instead of inserting what the user typed."
         ),
-        help_uri="https://genai.owasp.org/llmrisk/llm01-prompt-injection/",
+        owasp_uri="https://genai.owasp.org/llmrisk/llm01-prompt-injection/",
     )
     targets: ClassVar[frozenset[FileKind]] = frozenset({FileKind.PYTHON})
 

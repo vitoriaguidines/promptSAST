@@ -103,10 +103,11 @@ def _rule(meta: RuleMeta) -> dict[str, Any]:
             "text": f"{meta.remediation}\n\nOWASP Top 10 for LLM Applications: {owasp}.",
             "markdown": (
                 f"**{meta.short_description}**\n\n{meta.remediation}\n\n"
-                f"OWASP Top 10 for LLM Applications: [{owasp}]({meta.help_uri})."
+                f"OWASP Top 10 for LLM Applications: [{owasp}]({meta.owasp_uri}).\n\n"
+                f"[Full rule documentation]({meta.docs_uri})"
             ),
         },
-        "helpUri": meta.help_uri,
+        "helpUri": meta.docs_uri,
         "defaultConfiguration": {"level": meta.severity.sarif_level},
         "properties": {
             "tags": ["security", "llm", *(f"owasp-{o.lower()}" for o in meta.owasp)],

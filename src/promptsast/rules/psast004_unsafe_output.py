@@ -109,7 +109,7 @@ class UnsafeModelOutput(Rule):
             "parse it into a strict schema and map it to an allowlist of actions. Use "
             "parameterized SQL queries and escape it before rendering as HTML."
         ),
-        help_uri="https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/",
+        owasp_uri="https://genai.owasp.org/llmrisk/llm052025-improper-output-handling/",
     )
     targets: ClassVar[frozenset[FileKind]] = frozenset({FileKind.PYTHON})
 

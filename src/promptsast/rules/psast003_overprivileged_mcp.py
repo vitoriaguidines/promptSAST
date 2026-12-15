@@ -80,7 +80,7 @@ class OverPrivilegedMcpServer(Rule):
             "narrowly scoped token instead of an admin key, and an allowlist or a sandbox for "
             "anything that runs commands. Keep human confirmation on for destructive tools."
         ),
-        help_uri="https://genai.owasp.org/llmrisk/llm062025-excessive-agency/",
+        owasp_uri="https://genai.owasp.org/llmrisk/llm062025-excessive-agency/",
     )
     targets: ClassVar[frozenset[FileKind]] = frozenset({FileKind.MCP_CONFIG})
 

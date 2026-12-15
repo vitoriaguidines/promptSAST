@@ -26,6 +26,9 @@ class Severity(StrEnum):
         return _SARIF_LEVEL[self]
 
 
+# Rule documentation; each rule has a section whose anchor is `<id>-<name>`.
+RULES_DOCS_URL = "https://github.com/vitoriaguidines/promptSAST/blob/main/docs/rules.md"
+
 _SEVERITY_RANK = {Severity.LOW: 1, Severity.MEDIUM: 2, Severity.HIGH: 3}
 _SARIF_LEVEL = {Severity.LOW: "note", Severity.MEDIUM: "warning", Severity.HIGH: "error"}
 
@@ -47,7 +50,12 @@ class RuleMeta:
     severity: Severity
     owasp: tuple[str, ...]
     remediation: str
-    help_uri: str = "https://genai.owasp.org/llm-top-10/"
+    owasp_uri: str = "https://genai.owasp.org/llm-top-10/"
+
+    @property
+    def docs_uri(self) -> str:
+        """Link to this rule's section in docs/rules.md (GitHub heading anchor)."""
+        return f"{RULES_DOCS_URL}#{self.id.lower()}-{self.name}"
 
 
 @dataclass(frozen=True, slots=True)

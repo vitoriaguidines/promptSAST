@@ -94,7 +94,7 @@ class SecretInPrompt(Rule):
             "credential: keep it in the environment or a secret manager and use it in your "
             "own code (for example inside a tool), outside what the model can see or repeat."
         ),
-        help_uri="https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/",
+        owasp_uri="https://genai.owasp.org/llmrisk/llm072025-system-prompt-leakage/",
     )
     targets: ClassVar[frozenset[FileKind]] = frozenset({FileKind.PYTHON})
 

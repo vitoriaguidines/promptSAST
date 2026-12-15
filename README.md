@@ -36,6 +36,8 @@ before they are merged; it does not promise to detect every attack.
 
 Each rule ships with a severity, an OWASP reference, a suggested fix, and tests with at least one
 vulnerable and one safe example.
+[docs/rules.md](docs/rules.md) explains each rule: why it matters, what it detects, how to fix it
+and what it does not see. Code scanning alerts link to the matching section.
 
 ## Quick start
 
