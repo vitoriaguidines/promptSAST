@@ -2,13 +2,14 @@
 
 **Static security analysis for LLM apps.** PromptSAST finds leaked secrets in prompts, risky MCP servers, unsafe handling of model output and prompt injection paths in your code, and reports them to GitHub code scanning in your pull requests.
 
+[![CI](https://github.com/vitoriaguidines/promptSAST/actions/workflows/ci.yml/badge.svg)](https://github.com/vitoriaguidines/promptSAST/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
 ![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange)
 
 > **Status:** under active development toward **v0.1** (target: end of January 2027).
-> The CLI, the five v0.1 rules, terminal output and SARIF output work today; the GitHub Action
-> and CI are next. See the [roadmap](#roadmap).
+> The CLI, the five v0.1 rules, terminal output, SARIF output and CI work today; the GitHub Action
+> is next. See the [roadmap](#roadmap).
 
 ## Why
 
@@ -99,7 +100,7 @@ files ──► readers ──► rules ──► findings ──► terminal
 - [x] SARIF reporter (`--sarif`), checked against the official SARIF 2.1.0 schema
 - [ ] SARIF upload validated in GitHub code scanning
 - [ ] Composite GitHub Action
-- [ ] CI with ruff, mypy and pytest, plus PromptSAST scanning itself
+- [x] CI with ruff, mypy and pytest, plus PromptSAST scanning itself
 
 **v0.2: adoption**
 - [ ] PyPI package (`pip install promptsast`) and GitHub Marketplace listing
