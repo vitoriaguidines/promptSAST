@@ -1,0 +1,84 @@
+name: PromptSAST
+description: Static security analysis for LLM apps (prompts, MCP configs, model output handling), with SARIF for GitHub code scanning.
+author: Vitória Guidine
+branding:
+  icon: shield
+  color: purple
+
+inputs:
+  path:
+    description: File or directory to scan, relative to the repository root.
+    default: "."
+  fail-on:
+    description: Fail the step if any finding has at least this severity (low, medium, high or never).
+    default: high
+  sarif-file:
+    description: Where to write the SARIF report. Set to an empty string to skip SARIF.
+    default: promptsast.sarif
+  upload-sarif:
+    description: >-
+      Upload the SARIF to GitHub code scanning. Needs `security-events: write` on the job,
+      and GitHub Advanced Security on private repositories.
+    default: "true"
+  category:
+    description: Code scanning category, to keep PromptSAST results apart from other tools.
+    default: promptsast
+
+outputs:
+  sarif-file:
+    description: Path of the SARIF report, or empty if none was written.
+    value: ${{ steps.scan.outputs.sarif-file }}
+  exit-code:
+    description: Exit code of the scan (0 = passed, 1 = findings at or above fail-on).
+    value: ${{ steps.scan.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: false
+
+    # Inputs reach the script through env, never through ${{ }} inside `run`:
+    # interpolating them into the script would let a crafted input inject shell code.
+    - id: scan
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+      run: |
+        args=(scan "$INPUT_PATH" --fail-on "$INPUT_FAIL_ON")
+        if [[ -n "$INPUT_SARIF_FILE" ]]; then
+          args+=(--sarif "$INPUT_SARIF_FILE")
+        fi
+        # Installs PromptSAST from this action's own checkout, so the version
+        # always matches the ref in `uses: ...@<ref>`.
+        set +e
+        uvx --from "$GITHUB_ACTION_PATH" promptsast "${args[@]}"
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        if [[ -n "$INPUT_SARIF_FILE" && -f "$INPUT_SARIF_FILE" ]]; then
+          echo "sarif-file=$INPUT_SARIF_FILE" >> "$GITHUB_OUTPUT"
+        fi
+
+    # Upload before failing, so findings reach the Security tab even when the scan fails.
+    - if: inputs.upload-sarif == 'true' && steps.scan.outputs.sarif-file != ''
+      uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif-file }}
+        category: ${{ inputs.category }}
+
+    - if: steps.scan.outputs.exit-code != '0'
+      shell: bash
+      env:
+        EXIT_CODE: ${{ steps.scan.outputs.exit-code }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        if [[ "$EXIT_CODE" == "1" ]]; then
+          echo "::error title=PromptSAST::Findings at or above '$INPUT_FAIL_ON' severity."
+        else
+          echo "::error title=PromptSAST::Scan failed with exit code $EXIT_CODE."
+        fi
+        exit "$EXIT_CODE"

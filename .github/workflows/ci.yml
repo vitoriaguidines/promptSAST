@@ -46,6 +46,45 @@ jobs:
       - name: Tests
         run: uv run pytest --cov=promptsast --cov-report=term-missing
 
-      # Dogfooding: PromptSAST scans its own repository and fails on high findings.
+      # Dogfooding: PromptSAST scans its own source and fails on high findings.
+      # (Not `.`: examples/ is vulnerable on purpose.)
       - name: PromptSAST self-scan
-        run: uv run promptsast scan . --fail-on high
+        run: uv run promptsast scan src --fail-on high
+
+  # Runs action.yml from this checkout against the vulnerable example and checks
+  # that it fails, reports the exit code and writes a SARIF with every finding.
+  action:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: promptsast
+        uses: ./
+        continue-on-error: true
+        with:
+          path: examples/vulnerable-agent
+          upload-sarif: "false"
+
+      - name: Check the action's result
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.promptsast.outcome }}
+          EXIT_CODE: ${{ steps.promptsast.outputs.exit-code }}
+          SARIF_FILE: ${{ steps.promptsast.outputs.sarif-file }}
+        run: |
+          set -x
+          test "$OUTCOME" = failure
+          test "$EXIT_CODE" = 1
+          test "$SARIF_FILE" = promptsast.sarif
+          uv run --no-project python -c '
+          import json, sys
+          rules = sorted(r["ruleId"] for r in json.load(open(sys.argv[1]))["runs"][0]["results"])
+          assert rules == ["PSAST002", "PSAST003", "PSAST004", "PSAST005"], rules
+          ' "$SARIF_FILE"
