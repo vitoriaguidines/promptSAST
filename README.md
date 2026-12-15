@@ -8,8 +8,8 @@
 ![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange)
 
 > **Status:** under active development toward **v0.1** (target: end of January 2027).
-> The CLI, the five v0.1 rules, terminal output, SARIF output and CI work today; the GitHub Action
-> is next. See the [roadmap](#roadmap).
+> The CLI, the five v0.1 rules, SARIF output and the GitHub Action work today; the first
+> tagged release is next. See the [roadmap](#roadmap).
 
 ## Why
 
@@ -39,16 +39,52 @@ vulnerable and one safe example.
 
 ## Quick start
 
+### GitHub Action
+
+Add a workflow such as `.github/workflows/promptsast.yml`:
+
+```yaml
+name: PromptSAST
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write  # to upload findings to code scanning
+
+jobs:
+  promptsast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: vitoriaguidines/promptSAST@main  # pin a release tag or commit SHA once v0.1.0 is out
+```
+
+The action scans the repository, uploads the findings as SARIF so they appear in the
+**Security** tab and in pull requests, and then fails the job if any finding is at or above
+`fail-on`. The upload happens first, so a failed check still shows what it found.
+[This repository's demo workflow](.github/workflows/promptsast-demo.yml) runs it on a
+[deliberately vulnerable example](examples/vulnerable-agent/).
+
+| Input | Default | Description |
+| --- | --- | --- |
+| `path` | `.` | File or directory to scan, relative to the repository root |
+| `fail-on` | `high` | `low`, `medium`, `high` or `never` |
+| `sarif-file` | `promptsast.sarif` | Where to write the SARIF report; empty to skip it |
+| `upload-sarif` | `true` | Upload to code scanning (private repositories need GitHub Advanced Security) |
+| `category` | `promptsast` | Code scanning category, to keep these results apart from other tools |
+
+Outputs: `exit-code` (`0` passed, `1` findings at or above `fail-on`) and `sarif-file`.
+
+### Command line
+
 Run from source (requires [uv](https://docs.astral.sh/uv/)):
 
 ```bash
-git clone https://github.com/vitoriaguidines/promptSAST.git
-cd promptSAST
-uv sync
-uv run promptsast scan path/to/your/project
+uvx --from git+https://github.com/vitoriaguidines/promptSAST promptsast scan path/to/your/project
 ```
-
-Options:
 
 ```text
 promptsast scan [PATH] [--fail-on high|medium|low|never] [--sarif FILE]
@@ -58,25 +94,7 @@ promptsast scan [PATH] [--fail-on high|medium|low|never] [--sarif FILE]
 or above that severity, so it can block a pull request in CI.
 
 `--sarif FILE` also writes the findings as [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html),
-the format GitHub code scanning reads. Run it from the repository root so file paths match. Until
-the Action is ready, you can upload the file yourself:
-
-```yaml
-permissions:
-  contents: read
-  security-events: write  # needed to upload SARIF
-steps:
-  - uses: actions/checkout@v4
-  - uses: astral-sh/setup-uv@v6
-  - run: uvx --from git+https://github.com/vitoriaguidines/promptSAST promptsast scan . --sarif promptsast.sarif
-  - uses: github/codeql-action/upload-sarif@v3
-    if: always()  # upload even when the scan fails the job
-    with:
-      sarif_file: promptsast.sarif
-```
-
-**Coming in v0.1:** a GitHub Action that runs the scan and uploads the SARIF for you, so findings
-appear in the repository's **Security** tab and inline in pull requests.
+the format GitHub code scanning reads. Run it from the repository root so file paths match.
 
 ## How it works
 
@@ -98,8 +116,8 @@ files ──► readers ──► rules ──► findings ──► terminal
 - [x] Python AST and MCP config readers
 - [x] Rules PSAST001 to PSAST005 with vulnerable and safe test fixtures
 - [x] SARIF reporter (`--sarif`), checked against the official SARIF 2.1.0 schema
-- [ ] SARIF upload validated in GitHub code scanning
-- [ ] Composite GitHub Action
+- [x] SARIF upload validated in GitHub code scanning
+- [x] Composite GitHub Action
 - [x] CI with ruff, mypy and pytest, plus PromptSAST scanning itself
 
 **v0.2: adoption**
