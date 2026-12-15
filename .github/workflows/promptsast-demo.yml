@@ -1,0 +1,31 @@
+name: PromptSAST demo
+
+# Runs the action on the deliberately vulnerable example and uploads the SARIF,
+# so its findings show up in this repository's Security tab (code scanning).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan-example:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only this job may write code scanning alerts.
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./
+        with:
+          path: examples/vulnerable-agent
+          # The example is vulnerable on purpose: report, but keep main green.
+          fail-on: never
+          category: promptsast-example
