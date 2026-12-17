@@ -165,8 +165,8 @@ def _llm_output(node: ast.AST) -> str | None:
     return None
 
 
-def _is_sanitizer(call: ast.Call) -> bool:
-    return python.call_name(call) in _SANITIZERS
+def _is_sanitizer(node: ast.AST) -> bool:
+    return isinstance(node, ast.Call) and python.call_name(node) in _SANITIZERS
 
 
 def _sink(call: ast.Call) -> _Sink | None:

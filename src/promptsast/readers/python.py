@@ -94,7 +94,7 @@ def source_line(target: ScanTarget, line: int) -> str | None:
 # in the finding message.
 
 Origin = Callable[[ast.AST], str | None]  # label if this node is itself an origin, else None
-Stop = Callable[[ast.Call], bool]  # True for calls that clean the value (int(), shlex.quote()...)
+Stop = Callable[[ast.AST], bool]  # True for nodes that end the flow (int(), shlex.quote()...)
 
 
 def iter_scopes(tree: ast.Module) -> Iterator[ast.Module | ast.FunctionDef | ast.AsyncFunctionDef]:
@@ -147,11 +147,26 @@ def target_names(target: ast.AST) -> Iterator[str]:
             yield name
 
 
+def _pair(target: ast.expr, value: ast.expr) -> Iterator[tuple[list[ast.expr], ast.expr]]:
+    """Match `a, b = x, y` element by element, so `x` does not flow into `b`."""
+    if (
+        isinstance(target, ast.Tuple | ast.List)
+        and isinstance(value, ast.Tuple | ast.List)
+        and len(target.elts) == len(value.elts)
+        and not any(isinstance(e, ast.Starred) for e in (*target.elts, *value.elts))
+    ):
+        for t, v in zip(target.elts, value.elts, strict=True):
+            yield from _pair(t, v)
+    else:
+        yield [target], value
+
+
 def assignments(nodes: list[ast.AST]) -> Iterator[tuple[list[ast.expr], ast.expr]]:
     """(targets, value) pairs for every way a name can receive a value in the scope."""
     for node in nodes:
         if isinstance(node, ast.Assign):
-            yield list(node.targets), node.value
+            for target in node.targets:
+                yield from _pair(target, node.value)
         elif isinstance(node, ast.AnnAssign | ast.AugAssign):
             if node.value is not None:
                 yield [node.target], node.value
@@ -165,12 +180,42 @@ def assignments(nodes: list[ast.AST]) -> Iterator[tuple[list[ast.expr], ast.expr
                     yield [item.optional_vars], item.context_expr
 
 
+def _value_children(node: ast.AST) -> Iterator[ast.AST]:
+    """Children of `node` whose value can end up in the value of `node`.
+
+    Left out: conditions and comparisons (they choose a value, they are not part of it), the key
+    of a lookup (`TONES[key]`, `TONES.get(key)`: the result comes from the table) and the name of
+    a called function (`db.query(...)` is not a query).
+    """
+    if isinstance(node, ast.Compare):
+        return
+    if isinstance(node, ast.IfExp):
+        yield node.body
+        yield node.orelse
+    elif isinstance(node, ast.Subscript):
+        yield node.value
+    elif isinstance(node, ast.comprehension):
+        yield node.iter
+    elif isinstance(node, ast.Call):
+        args = node.args
+        if isinstance(node.func, ast.Attribute):
+            yield node.func.value
+            if node.func.attr == "get":
+                args = args[1:]
+        elif not isinstance(node.func, ast.Name):
+            yield node.func
+        yield from args
+        yield from node.keywords
+    else:
+        yield from ast.iter_child_nodes(node)
+
+
 def trace(expr: ast.AST, tainted: dict[str, str], origin: Origin, stop: Stop) -> str | None:
     """Label of the first origin whose value flows into `expr`, or None."""
     stack: list[ast.AST] = [expr]
     while stack:
         node = stack.pop()
-        if isinstance(node, ast.Call) and stop(node):
+        if stop(node):
             continue
         label = origin(node)
         if label is not None:
@@ -179,7 +224,7 @@ def trace(expr: ast.AST, tainted: dict[str, str], origin: Origin, stop: Stop) ->
             name = dotted_name(node)
             if name is not None and name in tainted:
                 return tainted[name]
-        stack.extend(ast.iter_child_nodes(node))
+        stack.extend(_value_children(node))
     return None
 
 

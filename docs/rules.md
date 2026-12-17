@@ -302,6 +302,9 @@ User input inside a system prompt:
   that says it holds user text (`user_input`, `query`, `question`, `message`, `request`...).
   Names such as `error_message` or `system_message` are not user input. The value is followed
   through assignments in the same function, as in PSAST004.
+- **Not flagged:** input that only picks a value (`TONES[query]`, `A if query else B`), the
+  model's reply (`response.choices[0].message`), and chat messages converted in a loop
+  (`for msg in messages`).
 
 ```python
 def answer(question: str) -> str:
@@ -334,5 +337,6 @@ def answer(question: str, tone: str) -> str:
 ### Limits
 
 Template placeholders filled later (`"{question}"` in a `ChatPromptTemplate`) and input that
-reaches the prompt through another function are not followed. Variables with neutral names
+reaches the prompt through another function are not followed. A system prompt that arrives whole
+in a request (`system=request.system`) is not flagged, even if the client controls it. Variables with neutral names
 (`text`, `data`) are not recognised as user input.
