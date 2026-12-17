@@ -1,7 +1,7 @@
 [project]
 name = "promptsast"
-version = "0.1.0.dev0"
-description = "Open-source GitHub Action that brings DevSecOps to LLM apps: static checks, MCP config analysis and canary-based injection probes, with native SARIF output."
+version = "0.1.0"
+description = "Static security analysis for LLM apps (prompts, MCP configs, model output handling), with SARIF for GitHub code scanning."
 readme = "README.md"
 license = "MIT"
 authors = [
@@ -9,9 +9,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "httpx>=0.28.1",
     "pydantic>=2.14.3",
-    "pyyaml>=6.0.3",
     "rich>=15.0.0",
     "typer>=0.29.1",
 ]
@@ -31,7 +29,6 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.5",
     "types-jsonschema>=4.26.0.20261006",
-    "types-pyyaml>=6.0.12.20261113",
 ]
 
 [tool.ruff]

@@ -5,11 +5,10 @@
 [![CI](https://github.com/vitoriaguidines/promptSAST/actions/workflows/ci.yml/badge.svg)](https://github.com/vitoriaguidines/promptSAST/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)
-![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange)
+![Status: alpha](https://img.shields.io/badge/status-alpha-orange)
 
-> **Status:** under active development toward **v0.1** (target: end of January 2027).
-> The CLI, the five v0.1 rules, SARIF output and the GitHub Action work today; the first
-> tagged release is next. See the [roadmap](#roadmap).
+> **Status:** v0.1.0 is the first public release: the CLI, five rules, SARIF output and the
+> GitHub Action. Rules and options may still change before v1.0. See the [roadmap](#roadmap).
 
 ## Why
 
@@ -61,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: vitoriaguidines/promptSAST@main  # pin a release tag or commit SHA once v0.1.0 is out
+      - uses: vitoriaguidines/promptSAST@v0.1.0  # or a full commit SHA, which cannot be moved
 ```
 
 The action scans the repository, uploads the findings as SARIF so they appear in the
@@ -85,7 +84,7 @@ Outputs: `exit-code` (`0` passed, `1` findings at or above `fail-on`) and `sarif
 Run from source (requires [uv](https://docs.astral.sh/uv/)):
 
 ```bash
-uvx --from git+https://github.com/vitoriaguidines/promptSAST promptsast scan path/to/your/project
+uvx --from git+https://github.com/vitoriaguidines/promptSAST@v0.1.0 promptsast scan path/to/your/project
 ```
 
 ```text
